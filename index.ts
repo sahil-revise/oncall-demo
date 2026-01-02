@@ -1,12 +1,42 @@
-const express = require('express');
-const winston = require('winston');
-const Joi = require('joi');
-const taxConfig = require('./config/tax-config.json');
+import express, { Request, Response } from 'express';
+import winston from 'winston';
+import Joi from 'joi';
+import taxConfig from './config/tax-config.json';
+
+interface Item {
+  productId: string;
+  quantity: number;
+  price: number;
+}
+
+interface ShippingAddress {
+  country: string;
+  street: string;
+  city: string;
+  postalCode: string;
+}
+
+interface Order {
+  orderId: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  items: Item[];
+  shippingAddress: ShippingAddress;
+  subtotal: number;
+  taxAmount: number;
+  total: number;
+  status: string;
+  createdAt: string;
+  updatedAt?: string;
+  paymentId?: string;
+  cancellationReason?: string;
+  cancelledAt?: string;
+}
 
 const app = express();
 app.use(express.json());
 
-// Logger setup
 const logger = winston.createLogger({
   level: 'info',
   format: winston.format.combine(
@@ -25,7 +55,6 @@ const logger = winston.createLogger({
   ]
 });
 
-// Order validation schema
 const orderSchema = Joi.object({
   userId: Joi.string().required(),
   fullName: Joi.string().required(),
@@ -44,14 +73,13 @@ const orderSchema = Joi.object({
   paymentId: Joi.string().optional()
 });
 
-// In-memory order storage
-const orders = new Map();
-const orderTimeouts = new Map();
+const orders = new Map<string, Order>();
+const orderTimeouts = new Map<string, NodeJS.Timeout>();
 
-function calculateTax(items, country) {
+function calculateTax(items: Item[], country: string): { subtotal: number; taxAmount: number; total: number } {
   logger.info('Calculating tax', { country, itemCount: items.length });
 
-  const taxRate = taxConfig.countries[country];
+  const taxRate = (taxConfig.countries as Record<string, number>)[country];
 
   if (taxRate === undefined) {
     logger.error('Tax calculation failed - no config for country', {
@@ -70,8 +98,8 @@ function calculateTax(items, country) {
 
 const ORDER_TIMEOUT_MS = 3000;
 
-function setupOrderTimeout(orderId) {
-  logger.info('Setting up order timeout', { orderId, timeoutMs: ORDER_TIMEOUT_MS });
+function setupOrderTimeout(orderId: string): void {
+  logger.info('Setting up order timeout', { orderId });
 
   const timeoutId = setTimeout(() => {
     const order = orders.get(orderId);
@@ -79,8 +107,7 @@ function setupOrderTimeout(orderId) {
     if (order && order.status === 'pending_payment') {
       logger.warn('Order timeout reached - cancelling order', {
         orderId,
-        currentStatus: order.status,
-        timeoutMs: ORDER_TIMEOUT_MS
+        currentStatus: order.status
       });
 
       order.status = 'cancelled';
@@ -96,8 +123,7 @@ function setupOrderTimeout(orderId) {
   orderTimeouts.set(orderId, timeoutId);
 }
 
-// Create order endpoint
-app.post('/api/orders', (req, res) => {
+app.post('/api/orders', (req: Request, res: Response) => {
   logger.info('Received order creation request', { body: req.body });
 
   const { error, value } = orderSchema.validate(req.body);
@@ -137,13 +163,13 @@ app.post('/api/orders', (req, res) => {
     });
 
   } catch (err) {
-    logger.error('Order creation failed', { error: err.message });
-    res.status(400).json({ error: err.message });
+    const error = err as Error;
+    logger.error('Order creation failed', { error: error.message });
+    res.status(400).json({ error: error.message });
   }
 });
 
-// Update order payment status
-app.post('/api/orders/:orderId/payment', (req, res) => {
+app.post('/api/orders/:orderId/payment', (req: Request, res: Response) => {
   const { orderId } = req.params;
   const { paymentId, status } = req.body;
 
@@ -186,8 +212,7 @@ app.post('/api/orders/:orderId/payment', (req, res) => {
   res.json({ orderId, status: order.status });
 });
 
-// Get order status
-app.get('/api/orders/:orderId', (req, res) => {
+app.get('/api/orders/:orderId', (req: Request, res: Response) => {
   const { orderId } = req.params;
   const order = orders.get(orderId);
 
@@ -199,8 +224,7 @@ app.get('/api/orders/:orderId', (req, res) => {
   res.json(order);
 });
 
-// Health check
-app.get('/health', (req, res) => {
+app.get('/health', (req: Request, res: Response) => {
   res.json({ service: 'orders', status: 'healthy' });
 });
 

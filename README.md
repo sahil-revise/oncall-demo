@@ -1,6 +1,6 @@
 # OnCall Demo - Debugging Scenarios
 
-This project demonstrates three common production debugging scenarios that the OnCall copilot can help resolve. The demo features **two completely independent microservices** (Orders and Checkout) with separate codebases and logs that OnCall must correlate to identify and fix bugs.
+This project demonstrates three common production debugging scenarios that the OnCall copilot can help resolve. The demo features **two completely independent microservices** (Orders and Checkout) in **separate repositories** with separate codebases and logs that OnCall must correlate to identify and fix bugs.
 
 ## Architecture
 
@@ -9,21 +9,20 @@ This project demonstrates three common production debugging scenarios that the O
 │                  │         │                   │
 │  checkout-service│────────>│  orders-service   │
 │  (Port 3002)     │         │  (Port 3001)      │
-│  Independent     │         │  Independent      │
-│  codebase        │         │  codebase         │
+│  Separate repo   │         │  This repo        │
 │                  │         │                   │
 └──────────────────┘         └───────────────────┘
 ```
 
 ## Key Demo Feature
 
-Unlike monorepo examples, these services are **completely independent projects**:
-- Separate directories with their own `package.json`
+Unlike monorepo examples, these services are **completely independent projects in separate repositories**:
+- Separate Git repositories (checkout-service and oncall-demo)
 - Independent dependencies and configurations
 - Different log formats and structures
-- **OnCall must work across both codebases to debug issues**
+- **OnCall must work across both repositories to debug issues**
 
-This simulates real-world microservice debugging where you need to correlate logs and code from multiple services.
+This simulates real-world microservice debugging where you need to correlate logs and code from multiple services across different repositories.
 
 ## Bugs Demonstrated
 
@@ -81,21 +80,30 @@ This simulates real-world microservice debugging where you need to correlate log
 
 ### Installation
 
-Each service is independent, so install dependencies separately:
+Both services are in separate repositories. Clone both repositories:
 
 ```bash
-# Install test runner dependencies (root level)
+# Clone this repository (Orders service + test scenarios)
+git clone <this-repo-url> oncall-demo
+cd oncall-demo
 npm install
 
-# Install Orders service dependencies
-cd orders-service
-npm install
-cd ..
+# Build and start Orders service
+npm run build
+npm start
+```
 
-# Install Checkout service dependencies
+In a separate directory, clone and set up the Checkout service:
+
+```bash
+# Clone the Checkout service repository
+git clone <checkout-service-repo-url> checkout-service
 cd checkout-service
 npm install
-cd ..
+
+# Build and start Checkout service
+npm run build
+npm start
 ```
 
 ### Running the Services
@@ -103,11 +111,11 @@ cd ..
 **You must run each service in a separate terminal** to see their independent logs:
 
 ```bash
-# Terminal 1 - Orders service
-cd orders-service
+# Terminal 1 - Orders service (from oncall-demo directory)
+cd oncall-demo
 npm start
 
-# Terminal 2 - Checkout service
+# Terminal 2 - Checkout service (from checkout-service directory)
 cd checkout-service
 npm start
 ```
@@ -118,7 +126,7 @@ Services will start on:
 
 ## Testing the Bugs
 
-Run test scripts from the **root directory** (not from individual service directories):
+Run test scripts from the **oncall-demo directory** (this repository) while both services are running:
 
 ### Test Bug #1: Contract Drift
 ```bash
@@ -233,42 +241,42 @@ curl http://localhost:3001/api/orders/$ORDER_ID
 
 ## Project Structure
 
+### This Repository (oncall-demo)
 ```
 oncall-demo/
-├── package.json                      # Test runner scripts only
-├── README.md                         # This file
-├── DEMO_GUIDE.md                     # Step-by-step demo guide
-├── BUG_REFERENCE.md                  # Quick bug reference
-├── orders-service/                   # INDEPENDENT Orders service
-│   ├── package.json                  # Orders dependencies
-│   ├── README.md                     # Orders service docs
-│   ├── index.js                      # Orders service code (has all 3 bugs)
-│   └── config/
-│       └── tax-config.json           # Tax rates (missing EU - bug #2)
-├── checkout-service/                 # INDEPENDENT Checkout service
-│   ├── package.json                  # Checkout dependencies
-│   ├── README.md                     # Checkout service docs
-│   └── index.js                      # Checkout service code
-└── test-scenarios/                   # Test scripts (run from root)
+├── package.json                      # Orders service + test scripts
+├── tsconfig.json                     # TypeScript configuration
+├── index.ts                          # Orders service code
+├── config/
+│   └── tax-config.json               # Tax rates (missing EU - bug #2)
+└── test-scenarios/                   # Test scripts
     ├── contract-drift.js             # Test bug #1
     ├── missing-tax.js                # Test bug #2
     └── payment-timeout.js            # Test bug #3
 ```
 
+### Checkout Service Repository (separate repo)
+```
+checkout-service/
+├── package.json                      # Checkout dependencies
+├── tsconfig.json                     # TypeScript configuration
+└── index.ts                          # Checkout service code
+```
+
 ## Key Files for Debugging
 
 ### Bug #1 Locations
-- `orders-service/index.js:27` - orderSchema definition (expects fullName)
-- `checkout-service/index.js:57` - orderPayload creation (sends firstName/lastName)
+- `index.ts:58` (this repo) - orderSchema definition (expects fullName)
+- `index.ts` (checkout-service repo) - orderPayload creation (sends firstName/lastName)
 
 ### Bug #2 Locations
-- `orders-service/config/tax-config.json` - Tax configuration (missing EU)
-- `orders-service/index.js:47` - calculateTax function
+- `config/tax-config.json` (this repo) - Tax configuration (missing EU)
+- `index.ts:79` (this repo) - calculateTax function
 
 ### Bug #3 Locations
-- `orders-service/index.js:68` - ORDER_TIMEOUT_MS constant (3000ms)
-- `orders-service/index.js:71` - setupOrderTimeout function
-- `checkout-service/index.js:27` - PAYMENT_DELAY_MS (4000ms)
+- `index.ts:99` (this repo) - ORDER_TIMEOUT_MS constant (3000ms)
+- `index.ts:101` (this repo) - setupOrderTimeout function
+- `index.ts` (checkout-service repo) - PAYMENT_DELAY_MS (4000ms)
 
 ## Environment Variables
 
@@ -303,11 +311,11 @@ oncall-demo/
 ## The OnCall Challenge
 
 OnCall must demonstrate its ability to:
-1. **Work across independent codebases** (not a monorepo)
+1. **Work across separate Git repositories** (not a monorepo)
 2. **Correlate logs from different services** with different formats
-3. **Navigate separate directory structures** to find relevant code
+3. **Navigate separate repository structures** to find relevant code
 4. **Understand service interactions** and dependencies
-5. **Suggest fixes in the correct service** and file
+5. **Suggest fixes in the correct repository and file**
 
 ## Health Checks
 
@@ -326,14 +334,18 @@ Press `Ctrl+C` in each terminal running the services.
 ```bash
 # Stop both services (Ctrl+C in each terminal)
 # Restart them - orders are stored in memory only
-cd orders-service && npm start &
-cd checkout-service && npm start &
+
+# Terminal 1 - Orders service
+cd oncall-demo && npm start
+
+# Terminal 2 - Checkout service
+cd checkout-service && npm start
 ```
 
-## Why Independent Services?
+## Why Separate Repositories?
 
 This structure showcases OnCall's real-world capabilities:
 - **Realistic**: Production environments have separate service repos
-- **Challenging**: Requires cross-codebase analysis
+- **Challenging**: Requires cross-repository analysis
 - **Practical**: Tests OnCall's ability to handle distributed systems
-- **Impressive**: Shows AI debugging across project boundaries
+- **Impressive**: Shows AI debugging across repository boundaries
