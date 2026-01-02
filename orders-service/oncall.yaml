@@ -1,0 +1,6 @@
+id: "ecom-app"
+description: "orders service nodejs backend"
+name: "OrderNode"
+window_id: 1767338327235
+logs_available: true
+code_available: true
